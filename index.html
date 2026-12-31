@@ -1,1235 +1,672 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AudioBridge Studio — Routing Audio HP & Discord</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <!-- GSAP for choreography & transitions -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-    <!-- Lenis for smooth inertial scrolling -->
-    <script src="https://unpkg.com/lenis@1.1.14/dist/lenis.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AudioBridge Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: rgba(15, 20, 30, 0.72);
+      --surface-solid: #0f141e;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef2f7;
+      --muted: #8b96a8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        obsidian: '#06080d',
-                        surface: 'rgba(15, 23, 42, 0.45)',
-                        accentCyan: '#22d3ee',
-                        accentIndigo: '#818cf8',
-                        accentEmerald: '#34d399',
-                        accentRose: '#fb7185',
-                        accentAmber: '#fbbf24'
-                    }
-                }
-            }
-        }
-    </script>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    <style>
-        /* Custom Base & Glassmorphism Styling */
-        :root {
-            --glass-bg: rgba(13, 18, 30, 0.58);
-            --glass-bg-hover: rgba(20, 27, 45, 0.72);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --glass-border-bright: rgba(34, 211, 238, 0.35);
-            --glow-cyan: rgba(34, 211, 238, 0.14);
-            --glow-indigo: rgba(129, 140, 248, 0.14);
-        }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(700px 450px at 100% 0%, rgba(99, 102, 241, 0.12), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
 
-        * {
-            box-sizing: border-box;
-        }
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: rgba(10, 14, 22, 0.85);
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
 
-        body {
-            background-color: #05070c;
-            color: #e2e8f0;
-            font-family: 'Inter', sans-serif;
-            overflow: hidden;
-            margin: 0;
-            padding: 0;
-            -webkit-font-smoothing: antialiased;
-        }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--muted); font-family: "JetBrains Mono", monospace; }
 
-        /* Ambient Background Orbs */
-        .ambient-bg {
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            pointer-events: none;
-            overflow: hidden;
-            background: 
-                radial-gradient(circle at 12% 18%, rgba(34, 211, 238, 0.09) 0%, transparent 40%),
-                radial-gradient(circle at 85% 22%, rgba(99, 102, 241, 0.09) 0%, transparent 42%),
-                radial-gradient(circle at 60% 88%, rgba(16, 185, 129, 0.07) 0%, transparent 38%),
-                linear-gradient(180deg, #05070c 0%, #070a12 100%);
-        }
+    .nav-group { display: flex; flex-direction: column; gap: 6px; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 0 10px;
+      margin-bottom: 2px;
+    }
 
-        .grid-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            pointer-events: none;
-            background-image: 
-                linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-            background-size: 48px 48px;
-            mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
-        }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s ease;
+      text-align: left;
+    }
+    .nav-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+    .nav-btn.active {
+      color: var(--text);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.28);
+    }
+    .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 
-        /* Frosted Glass Panel */
-        .glass-panel {
-            background: var(--glass-bg);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid var(--glass-border);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-            transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-        }
+    .status-pill {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .status-row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 10px var(--warn);
+    }
+    .dot.connected { background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+    .status-meta { margin-top: 6px; color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11px; word-break: break-all; }
 
-        .glass-panel:hover {
-            border-color: rgba(255, 255, 255, 0.13);
-        }
+    .main {
+      flex: 1;
+      padding: 28px 34px;
+      max-width: 1100px;
+      position: relative;
+    }
 
-        .glass-sidebar {
-            background: rgba(8, 11, 20, 0.72);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border-right: 1px solid rgba(255, 255, 255, 0.07);
-        }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .topbar p { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
 
-        /* Sidebar Nav Item */
-        .nav-item {
-            position: relative;
-            transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-            border: 1px solid transparent;
-        }
+    .view { display: none; }
+    .view.active { display: block; }
 
-        .nav-item:hover {
-            background: rgba(255, 255, 255, 0.04);
-            color: #f8fafc;
-        }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
 
-        .nav-item.active {
-            background: linear-gradient(90deg, rgba(34, 211, 238, 0.12) 0%, rgba(129, 140, 248, 0.05) 100%);
-            border-color: rgba(34, 211, 238, 0.25);
-            color: #22d3ee;
-        }
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+    }
+    .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .card p.desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
 
-        .nav-item.active::before {
-            content: '';
-            position: absolute;
-            left: -1px;
-            top: 20%;
-            height: 60%;
-            width: 3px;
-            border-radius: 99px;
-            background: linear-gradient(180deg, #22d3ee, #818cf8);
-            box-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
-        }
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 18px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+    }
+    .qr-box {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      width: 220px;
+      height: 220px;
+      display: grid;
+      place-items: center;
+    }
+    .qr-box img { width: 200px; height: 200px; display: block; }
 
-        /* Custom Range Sliders (Audio Faders) */
-        input[type="range"].studio-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 100%;
-            height: 6px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.09);
-            outline: none;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
+    .mono-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--accent);
+      word-break: break-all;
+      text-align: center;
+    }
 
-        input[type="range"].studio-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #f8fafc;
-            border: 2px solid #22d3ee;
-            box-shadow: 0 0 14px rgba(34, 211, 238, 0.55);
-            cursor: pointer;
-            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
-        }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; width: 100%; }
+    .btn {
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.11); }
+    .btn.primary {
+      background: var(--accent);
+      color: #04121d;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.3); }
 
-        input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-            transform: scale(1.18);
-            box-shadow: 0 0 20px rgba(34, 211, 238, 0.85);
-        }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+    .field input[type="text"],
+    .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text);
+      font-size: 13px;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .field input[type="range"] { width: 100%; accent-color: var(--accent); }
 
-        input[type="range"].studio-slider.indigo::-webkit-slider-thumb {
-            border-color: #818cf8;
-            box-shadow: 0 0 14px rgba(129, 140, 248, 0.55);
-        }
-        input[type="range"].studio-slider.emerald::-webkit-slider-thumb {
-            border-color: #34d399;
-            box-shadow: 0 0 14px rgba(52, 211, 153, 0.55);
-        }
+    .lock-wrap { position: relative; }
+    .lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 9, 14, 0.72);
+      backdrop-filter: blur(8px);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 10px;
+      z-index: 5;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .unlocked .lock-overlay { display: none; }
 
-        /* Toggle Switch (Motion Physics) */
-        .motion-switch {
-            position: relative;
-            width: 44px;
-            height: 24px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            cursor: pointer;
-            transition: background 0.28s ease, border-color 0.28s ease;
-            flex-shrink: 0;
-        }
+    .log-box {
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      height: 220px;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
 
-        .motion-switch.on {
-            background: rgba(34, 211, 238, 0.28);
-            border-color: rgba(34, 211, 238, 0.6);
-        }
+    canvas#visualizer {
+      width: 100%;
+      height: 120px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      display: block;
+    }
 
-        .motion-switch.on.emerald {
-            background: rgba(52, 211, 153, 0.28);
-            border-color: rgba(52, 211, 153, 0.6);
-        }
-
-        .motion-switch-thumb {
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #e2e8f0;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s;
-        }
-
-        .motion-switch.on .motion-switch-thumb {
-            transform: translateX(20px);
-            background: #22d3ee;
-            box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
-        }
-
-        .motion-switch.on.emerald .motion-switch-thumb {
-            background: #34d399;
-            box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
-        }
-
-        /* Sleek Scrollbar */
-        .custom-scroll::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        .custom-scroll::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.15);
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.14);
-            border-radius: 99px;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb:hover {
-            background: rgba(34, 211, 238, 0.4);
-        }
-
-        /* Glowing Pulse Dot */
-        @keyframes pulseGlow {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.45; transform: scale(0.88); }
-        }
-        .status-dot-pulse {
-            animation: pulseGlow 2s infinite ease-in-out;
-        }
-
-        /* Lock Overlay Blur */
-        .lock-overlay {
-            background: rgba(6, 9, 16, 0.76);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-        }
-
-        /* Tab Content View */
-        .view-section {
-            display: none;
-        }
-        .view-section.active {
-            display: block;
-        }
-
-        /* Protocol Card Active */
-        .protocol-card.selected {
-            background: linear-gradient(135deg, rgba(34, 211, 238, 0.14) 0%, rgba(15, 23, 42, 0.65) 100%);
-            border-color: rgba(34, 211, 238, 0.55);
-            box-shadow: 0 0 24px rgba(34, 211, 238, 0.12);
-        }
-
-        /* Toast Notification */
-        #toast-container {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            z-index: 100;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            pointer-events: none;
-        }
-    </style>
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 20px 16px; }
+    }
+  </style>
 </head>
-<body class="h-screen w-screen flex overflow-hidden select-none">
-    <!-- Ambient Background Layers -->
-    <div class="ambient-bg"></div>
-    <div class="grid-overlay"></div>
-
-    <!-- Mobile Sidebar Backdrop -->
-    <div id="mobile-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
-
-    <!-- Fixed Left Sidebar Navigation -->
-    <aside id="sidebar" class="glass-sidebar fixed lg:static inset-y-0 left-0 z-40 w-72 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out">
-        <div class="flex flex-col h-full overflow-hidden">
-            <!-- Brand Header -->
-            <div class="px-6 py-5 border-b border-white/[0.06] flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/20 to-indigo-500/20 border border-cyan-400/35 flex items-center justify-center shadow-[0_0_16px_rgba(34,211,238,0.2)]">
-                        <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-sm font-semibold tracking-wide text-white leading-tight">AudioBridge</h1>
-                        <p class="text-[11px] font-mono text-slate-400 tracking-tight">STUDIO ROUTER v2.4</p>
-                    </div>
-                </div>
-                <button class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5" onclick="toggleMobileSidebar(false)" aria-label="Tutup Menu">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <!-- Connection Status Pill inside Sidebar -->
-            <div class="px-4 pt-4 pb-2">
-                <div class="rounded-xl bg-white/[0.03] border border-white/[0.07] p-3 flex items-center justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <span id="sidebar-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span>
-                        <div>
-                            <div id="sidebar-status-text" class="text-xs font-medium text-slate-200">Terputus</div>
-                            <div id="sidebar-status-sub" class="text-[10px] font-mono text-slate-500">Menunggu Koneksi</div>
-                        </div>
-                    </div>
-                    <span id="sidebar-protocol-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-400 border border-white/[0.06]">OFFLINE</span>
-                </div>
-            </div>
-
-            <!-- Menu Settings (Strictly separated per category) -->
-            <nav class="flex-1 overflow-y-auto custom-scroll px-3 py-3 space-y-1">
-                <div class="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Menu Utama</div>
-
-                <button data-target="view-dashboard" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                    <span>Status & Ringkasan</span>
-                </button>
-
-                <button data-target="view-connect" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
-                        <span>Koneksi Awal</span>
-                    </div>
-                    <span id="nav-gate-indicator" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                </button>
-
-                <div class="px-3 pb-1.5 pt-4 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Pengaturan Audio</div>
-
-                <button data-target="view-routing" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
-                        <span>Routing Audio</span>
-                    </div>
-                    <svg class="lock-icon w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </button>
-
-                <button data-target="view-codec" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2"/><path d="M12 22v-2"/><path d="m17 20.66-1-1.73"/><path d="M11 10.27 7 3.34"/><path d="m20.66 17-1.73-1"/><path d="m3.34 7 1.73 1"/></svg>
-                        <span>Codec & Latensi</span>
-                    </div>
-                    <svg class="lock-icon w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </button>
-
-                <div class="px-3 pb-1.5 pt-4 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Sistem & Jaringan</div>
-
-                <button data-target="view-network" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>
-                        <span>Jaringan & IP</span>
-                    </div>
-                    <svg class="lock-icon w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </button>
-
-                <button data-target="view-devices" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <div class="flex items-center gap-3">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-                        <span>Perangkat & Output</span>
-                    </div>
-                    <svg class="lock-icon w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </button>
-
-                <button data-target="view-logs" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 text-left">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-                    <span>Log Sistem</span>
-                </button>
-            </nav>
-
-            <!-- Sidebar Footer -->
-            <div class="p-4 border-t border-white/[0.06]">
-                <button id="sidebar-quick-toggle" onclick="toggleQuickConnection()" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold tracking-wide bg-white/[0.05] hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-300 border border-white/[0.09] hover:border-cyan-400/40 transition-all flex items-center justify-center gap-2">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/></svg>
-                    <span id="sidebar-quick-label">Simulasi Hubungkan</span>
-                </button>
-            </div>
-        </div>
-    </aside>
-
-    <!-- Main Workspace -->
-    <div class="flex-1 flex flex-col h-full relative z-10 overflow-hidden">
-        <!-- Top Bar -->
-        <header class="h-16 shrink-0 px-4 sm:px-8 border-b border-white/[0.06] bg-obsidian/40 backdrop-blur-md flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <button class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-white/10" onclick="toggleMobileSidebar(true)" aria-label="Buka Menu">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
-                </button>
-                <div>
-                    <h2 id="topbar-title" class="text-base sm:text-lg font-semibold text-white tracking-tight">Status & Ringkasan</h2>
-                    <p id="topbar-subtitle" class="text-[11px] text-slate-400 hidden sm:block">Monitor jalur audio dual-channel dari HP Game dan Discord Laptop</p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.07] font-mono text-xs text-slate-300">
-                    <span class="text-slate-500">IP HP:</span>
-                    <span id="topbar-ip" class="text-cyan-400">--.--.--.--</span>
-                </div>
-                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.07] font-mono text-xs">
-                    <span class="text-slate-500">Latensi:</span>
-                    <span id="topbar-latency" class="text-emerald-400 font-semibold">-- ms</span>
-                </div>
-            </div>
-        </header>
-
-        <!-- Scrollable Lenis Workspace -->
-        <main id="lenis-wrapper" class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6 lg:p-8">
-            <div id="lenis-content" class="max-w-6xl mx-auto pb-16 space-y-6">
-
-                <!-- 1. VIEW: STATUS & RINGKASAN -->
-                <section id="view-dashboard" class="view-section active space-y-6">
-                    <!-- Top Metrics Row -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div class="glass-panel rounded-2xl p-5 dash-card">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Status Bridge</span>
-                                <span id="dash-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                            </div>
-                            <div id="dash-status-value" class="text-xl font-semibold text-white">Tidak Terhubung</div>
-                            <div id="dash-status-desc" class="text-xs text-slate-500 mt-1">Buka menu Koneksi Awal</div>
-                        </div>
-
-                        <div class="glass-panel rounded-2xl p-5 dash-card">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Latensi End-to-End</span>
-                                <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                            </div>
-                            <div id="dash-latency" class="text-2xl font-mono font-semibold text-cyan-400">-- <span class="text-xs text-slate-400 font-sans">ms</span></div>
-                            <div class="text-xs text-slate-500 mt-1">Target gaming &lt; 25 ms</div>
-                        </div>
-
-                        <div class="glass-panel rounded-2xl p-5 dash-card">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Bitrate Stream</span>
-                                <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-                            </div>
-                            <div id="dash-bitrate" class="text-2xl font-mono font-semibold text-indigo-400">0 <span class="text-xs text-slate-400 font-sans">kbps</span></div>
-                            <div class="text-xs text-slate-500 mt-1">Codec Opus Ultra-Low Latency</div>
-                        </div>
-
-                        <div class="glass-panel rounded-2xl p-5 dash-card">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Protokol Aktif</span>
-                                <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></svg>
-                            </div>
-                            <div id="dash-protocol" class="text-xl font-semibold text-white">Belum Dipilih</div>
-                            <div class="text-xs text-slate-500 mt-1">USB / Bluetooth / Tailscale</div>
-                        </div>
-                    </div>
-
-                    <!-- Dual-Channel Real-Time Waveform Visualizer -->
-                    <div class="glass-panel rounded-2xl p-6 dash-card">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-                            <div>
-                                <h3 class="text-base font-semibold text-white">Monitor Waveform Dual-Channel</h3>
-                                <p class="text-xs text-slate-400 mt-0.5">Visualisasi langsung gabungan Audio Game (HP) dan Discord (Laptop) menuju Headset</p>
-                            </div>
-                            <div class="flex items-center gap-4 text-xs font-mono">
-                                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400"></span><span class="text-slate-300">CH 1: Game HP</span></div>
-                                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400"></span><span class="text-slate-300">CH 2: Discord</span></div>
-                            </div>
-                        </div>
-                        <div class="relative w-full h-56 rounded-xl bg-black/40 border border-white/[0.06] overflow-hidden p-2">
-                            <canvas id="waveform-canvas" class="w-full h-full block"></canvas>
-                            <div id="visualizer-offline-badge" class="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
-                                <div class="px-4 py-2 rounded-full bg-slate-900/90 border border-white/10 text-xs font-mono text-slate-300 flex items-center gap-2">
-                                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                                    <span>Sinyal Audio Offline — Hubungkan HP terlebih dahulu</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Signal Flow Diagram Card -->
-                    <div class="glass-panel rounded-2xl p-6 dash-card">
-                        <h3 class="text-sm font-semibold text-white mb-5">Topologi Routing Headset Tunggal</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                            <!-- Sources -->
-                            <div class="space-y-3">
-                                <div class="p-3.5 rounded-xl bg-cyan-500/[0.06] border border-cyan-400/20 flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
-                                        <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-                                        <div>
-                                            <div class="text-xs font-semibold text-white">Smartphone Game</div>
-                                            <div class="text-[10px] font-mono text-cyan-300/80">Sumber Audio Utama</div>
-                                        </div>
-                                    </div>
-                                    <span id="flow-hp-state" class="text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-slate-400">IDLE</span>
-                                </div>
-                                <div class="p-3.5 rounded-xl bg-indigo-500/[0.06] border border-indigo-400/20 flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
-                                        <svg class="w-5 h-5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="12" x="3" y="4" rx="2" ry="2"/><line x1="2" x2="22" y1="20" y2="20"/></svg>
-                                        <div>
-                                            <div class="text-xs font-semibold text-white">Discord Laptop</div>
-                                            <div class="text-[10px] font-mono text-indigo-300/80">Voice Chat & Notifikasi</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">READY</span>
-                                </div>
-                            </div>
-
-                            <!-- Center Bridge Engine -->
-                            <div class="flex flex-col items-center justify-center py-4 px-5 rounded-xl bg-white/[0.025] border border-white/[0.08] text-center">
-                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 border border-cyan-400/30 flex items-center justify-center mb-2.5">
-                                    <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                                </div>
-                                <div class="text-xs font-semibold text-white">AudioBridge Mixer Engine</div>
-                                <div class="text-[10px] font-mono text-slate-400 mt-0.5">48kHz / 24-bit Float Processing</div>
-                            </div>
-
-                            <!-- Output -->
-                            <div class="p-4 rounded-xl bg-emerald-500/[0.06] border border-emerald-400/25 flex items-center gap-3.5">
-                                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center">
-                                    <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-                                </div>
-                                <div>
-                                    <div class="text-xs font-semibold text-white">Headset Laptop (Single Output)</div>
-                                    <div class="text-[10px] font-mono text-emerald-300/80">Tanpa Distorsi & Zero Interference</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 2. VIEW: KONEKSI AWAL (GATEKEEPER WIZARD) -->
-                <section id="view-connect" class="view-section space-y-6">
-                    <div class="glass-panel rounded-2xl p-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                            <div>
-                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/20 text-[10px] font-mono text-cyan-300 uppercase tracking-wider mb-2">Langkah Wajib Sebelum Pengaturan</div>
-                                <h3 class="text-lg font-semibold text-white">Koneksi Awal & Jembatan Perangkat</h3>
-                                <p class="text-xs text-slate-400 mt-1">Pilih salah satu protokol di bawah untuk menyambungkan HP ke laptop dan membuka seluruh pengaturan IP serta Routing Audio.</p>
-                            </div>
-                            <button onclick="switchView('view-routing')" id="btn-go-routing" class="hidden px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30 transition-all">
-                                Buka Routing Audio
-                            </button>
-                        </div>
-
-                        <!-- 3 Protocol Selection Cards -->
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                            <button onclick="selectProtocol('usb')" id="proto-usb" class="protocol-card selected text-left p-5 rounded-2xl bg-white/[0.025] border border-white/[0.08] hover:border-cyan-400/40 transition-all">
-                                <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/25 flex items-center justify-center mb-4">
-                                    <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/></svg>
-                                </div>
-                                <div class="text-sm font-semibold text-white">USB Debugging (ADB)</div>
-                                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Latensi paling rendah (3–8 ms). Membutuhkan kabel data & USB Debugging aktif di HP.</p>
-                                <div class="mt-3 text-[10px] font-mono text-cyan-400">REKOMENDASI KOMPETITIF</div>
-                            </button>
-
-                            <button onclick="selectProtocol('bluetooth')" id="proto-bluetooth" class="protocol-card text-left p-5 rounded-2xl bg-white/[0.025] border border-white/[0.08] hover:border-indigo-400/40 transition-all">
-                                <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center mb-4">
-                                    <svg class="w-5 h-5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
-                                </div>
-                                <div class="text-sm font-semibold text-white">Bluetooth Audio Sink</div>
-                                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Koneksi nirkabel cepat tanpa kabel dan tanpa pengaturan jaringan IP lokal.</p>
-                                <div class="mt-3 text-[10px] font-mono text-indigo-400">PRAKTIS & FLEKSIBEL</div>
-                            </button>
-
-                            <button onclick="selectProtocol('tailscale')" id="proto-tailscale" class="protocol-card text-left p-5 rounded-2xl bg-white/[0.025] border border-white/[0.08] hover:border-emerald-400/40 transition-all">
-                                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center mb-4">
-                                    <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></svg>
-                                </div>
-                                <div class="text-sm font-semibold text-white">Wi-Fi / Tailscale Mesh</div>
-                                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Nirkabel kualitas tinggi via LAN lokal atau IP privat Tailscale (100.x.x.x).</p>
-                                <div class="mt-3 text-[10px] font-mono text-emerald-400">STABIL & TERENKRIPSI</div>
-                            </button>
-                        </div>
-
-                        <!-- IP & Handshake Form -->
-                        <div class="rounded-2xl bg-black/30 border border-white/[0.07] p-5 space-y-5">
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div class="sm:col-span-2">
-                                    <label class="block text-xs font-medium text-slate-300 mb-2">Alamat IP Perangkat HP (Interface Aplikasi)</label>
-                                    <input id="input-phone-ip" type="text" value="192.168.1.42" class="w-full px-4 py-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-sm font-mono text-cyan-300 focus:outline-none focus:border-cyan-400/60" placeholder="Contoh: 192.168.1.42 atau 100.88.14.9">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-slate-300 mb-2">Port Stream Audio</label>
-                                    <input id="input-phone-port" type="text" value="28200" class="w-full px-4 py-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-400/60" placeholder="28200">
-                                </div>
-                            </div>
-
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-white/[0.06]">
-                                <div id="handshake-status-box" class="flex items-center gap-3 text-xs font-mono text-slate-400">
-                                    <span id="handshake-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                                    <span id="handshake-text">Siap melakukan verifikasi handshake...</span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <button onclick="disconnectBridge()" id="btn-disconnect" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-xs font-semibold transition-all">
-                                        Putuskan Koneksi
-                                    </button>
-                                    <button onclick="initiateHandshake()" id="btn-connect" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-semibold text-xs tracking-wide shadow-[0_0_20px_rgba(34,211,238,0.3)] transition-all">
-                                        Hubungkan & Verifikasi
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 3. VIEW: ROUTING AUDIO (GATED) -->
-                <section id="view-routing" class="view-section relative">
-                    <div class="gate-container relative rounded-2xl overflow-hidden">
-                        <div class="space-y-6">
-                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                                <!-- Channel 1: Game HP -->
-                                <div class="glass-panel rounded-2xl p-6 space-y-5">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
-                                                <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-                                            </div>
-                                            <div>
-                                                <h4 class="text-sm font-semibold text-white">Channel 1: Audio Game (HP)</h4>
-                                                <p class="text-[11px] font-mono text-cyan-400/80">Stereo PCM / 48kHz</p>
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <button id="mute-hp-btn" onclick="toggleMute('hp')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all">MUTE</button>
-                                        </div>
-                                    </div>
-                                    <div class="space-y-2">
-                                        <div class="flex justify-between text-xs font-mono">
-                                            <span class="text-slate-400">Volume Master</span>
-                                            <span id="val-vol-hp" class="text-cyan-400">85%</span>
-                                        </div>
-                                        <input id="slider-vol-hp" type="range" min="0" max="100" value="85" class="studio-slider" oninput="updateMixer('hp', this.value)">
-                                    </div>
-                                    <div class="space-y-2">
-                                        <div class="flex justify-between text-xs font-mono">
-                                            <span class="text-slate-400">Gain Boost (Footstep Enhance)</span>
-                                            <span id="val-gain-hp" class="text-slate-200">+2.0 dB</span>
-                                        </div>
-                                        <input type="range" min="-6" max="12" value="2" step="0.5" class="studio-slider" oninput="document.getElementById('val-gain-hp').textContent = (this.value > 0 ? '+' : '') + parseFloat(this.value).toFixed(1) + ' dB'">
-                                    </div>
-                                    <div class="pt-2">
-                                        <div class="h-2.5 w-full rounded-full bg-black/50 overflow-hidden border border-white/[0.06]">
-                                            <div id="meter-bar-hp" class="h-full w-0 bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-75"></div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Channel 2: Discord Laptop -->
-                                <div class="glass-panel rounded-2xl p-6 space-y-5">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
-                                                <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                                            </div>
-                                            <div>
-                                                <h4 class="text-sm font-semibold text-white">Channel 2: Discord (Laptop)</h4>
-                                                <p class="text-[11px] font-mono text-indigo-400/80">Voice Communication Bus</p>
-                                            </div>
-                                        </div>
-                                        <button id="mute-discord-btn" onclick="toggleMute('discord')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all">MUTE</button>
-                                    </div>
-                                    <div class="space-y-2">
-                                        <div class="flex justify-between text-xs font-mono">
-                                            <span class="text-slate-400">Volume Discord</span>
-                                            <span id="val-vol-discord" class="text-indigo-400">70%</span>
-                                        </div>
-                                        <input id="slider-vol-discord" type="range" min="0" max="100" value="70" class="studio-slider indigo" oninput="updateMixer('discord', this.value)">
-                                    </div>
-                                    <div class="space-y-2">
-                                        <div class="flex justify-between text-xs font-mono">
-                                            <span class="text-slate-400">Panning (L / R)</span>
-                                            <span id="val-pan-discord" class="text-slate-200">Center</span>
-                                        </div>
-                                        <input type="range" min="-50" max="50" value="0" class="studio-slider indigo" oninput="document.getElementById('val-pan-discord').textContent = this.value == 0 ? 'Center' : (this.value < 0 ? 'L ' + Math.abs(this.value) : 'R ' + this.value)">
-                                    </div>
-                                    <div class="pt-2">
-                                        <div class="h-2.5 w-full rounded-full bg-black/50 overflow-hidden border border-white/[0.06]">
-                                            <div id="meter-bar-discord" class="h-full w-0 bg-gradient-to-r from-indigo-500 to-purple-400 transition-all duration-75"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Smart Audio Ducking -->
-                            <div class="glass-panel rounded-2xl p-6 flex items-center justify-between gap-4">
-                                <div>
-                                    <h4 class="text-sm font-semibold text-white">Audio Ducking Cerdas</h4>
-                                    <p class="text-xs text-slate-400 mt-1">Secara otomatis menurunkan volume notifikasi Discord saat suara langkah kaki di game HP terdeteksi tinggi.</p>
-                                </div>
-                                <div class="motion-switch on" onclick="toggleSwitch(this, 'Audio Ducking')"><div class="motion-switch-thumb"></div></div>
-                            </div>
-                        </div>
-
-                        <!-- Gate Lock Overlay -->
-                        <div class="lock-overlay hidden absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
-                            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3">
-                                <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            </div>
-                            <h4 class="text-base font-semibold text-white">Pengaturan Routing Terkunci</h4>
-                            <p class="text-xs text-slate-400 max-w-md mt-1.5 mb-5">Sambungkan HP Anda melalui USB Debugging, Bluetooth, atau Wi-Fi / Tailscale di menu Koneksi Awal untuk membuka mixer dual-channel.</p>
-                            <button onclick="switchView('view-connect')" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all">Buka Koneksi Awal</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 4. VIEW: CODEC & LATENSI (GATED) -->
-                <section id="view-codec" class="view-section relative">
-                    <div class="gate-container relative rounded-2xl overflow-hidden">
-                        <div class="glass-panel rounded-2xl p-6 space-y-6">
-                            <div>
-                                <h3 class="text-base font-semibold text-white">Tuning Engine Codec & Latensi</h3>
-                                <p class="text-xs text-slate-400 mt-1">Atur sample rate dan buffer size untuk keseimbangan terbaik antara kejernihan suara dan responsivitas gaming.</p>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div class="space-y-3">
-                                    <label class="text-xs font-medium text-slate-300">Sample Rate Audio</label>
-                                    <div class="grid grid-cols-3 gap-2">
-                                        <button onclick="selectRate(this, '44.1 kHz')" class="rate-btn py-2.5 rounded-xl text-xs font-mono bg-white/[0.04] border border-white/10 text-slate-300 hover:border-cyan-400/50">44.1 kHz</button>
-                                        <button onclick="selectRate(this, '48 kHz')" class="rate-btn py-2.5 rounded-xl text-xs font-mono bg-cyan-500/20 border border-cyan-400/50 text-cyan-300">48 kHz</button>
-                                        <button onclick="selectRate(this, '96 kHz')" class="rate-btn py-2.5 rounded-xl text-xs font-mono bg-white/[0.04] border border-white/10 text-slate-300 hover:border-cyan-400/50">96 kHz</button>
-                                    </div>
-                                </div>
-
-                                <div class="space-y-3">
-                                    <div class="flex justify-between text-xs">
-                                        <span class="font-medium text-slate-300">Bitrate Stream (Opus)</span>
-                                        <span id="val-codec-bitrate" class="font-mono text-cyan-400">256 kbps</span>
-                                    </div>
-                                    <input type="range" min="96" max="512" step="32" value="256" class="studio-slider" oninput="document.getElementById('val-codec-bitrate').textContent = this.value + ' kbps'">
-                                </div>
-                            </div>
-
-                            <div class="flex items-center justify-between pt-4 border-t border-white/[0.06]">
-                                <div>
-                                    <h4 class="text-sm font-medium text-white">Adaptive Jitter Buffer</h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Mencegah suara patah-patah saat menggunakan Wi-Fi atau Tailscale Mesh.</p>
-                                </div>
-                                <div class="motion-switch on emerald" onclick="toggleSwitch(this, 'Adaptive Jitter Buffer')"><div class="motion-switch-thumb"></div></div>
-                            </div>
-                        </div>
-
-                        <div class="lock-overlay hidden absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
-                            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3">
-                                <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            </div>
-                            <h4 class="text-base font-semibold text-white">Codec & Latensi Terkunci</h4>
-                            <p class="text-xs text-slate-400 max-w-md mt-1.5 mb-5">Lakukan pairing awal terlebih dahulu agar engine audio dapat mengakses parameter codec perangkat.</p>
-                            <button onclick="switchView('view-connect')" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all">Buka Koneksi Awal</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 5. VIEW: JARINGAN & IP (GATED) -->
-                <section id="view-network" class="view-section relative">
-                    <div class="gate-container relative rounded-2xl overflow-hidden">
-                        <div class="glass-panel rounded-2xl p-6 space-y-6">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h3 class="text-base font-semibold text-white">Pengaturan Jaringan & IP HP</h3>
-                                    <p class="text-xs text-slate-400 mt-1">Konfigurasi alamat IP target aplikasi di HP, Tailscale MagicDNS, dan monitoring paket.</p>
-                                </div>
-                                <span class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 font-mono text-[11px] text-emerald-300">PACKET LOSS: 0.0%</span>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="p-4 rounded-xl bg-black/30 border border-white/[0.06]">
-                                    <div class="text-[11px] text-slate-400 uppercase tracking-wider mb-1">IP HP Terverifikasi</div>
-                                    <div id="net-verified-ip" class="text-lg font-mono text-cyan-400 font-semibold">192.168.1.42</div>
-                                </div>
-                                <div class="p-4 rounded-xl bg-black/30 border border-white/[0.06]">
-                                    <div class="text-[11px] text-slate-400 uppercase tracking-wider mb-1">Subnet Gateway Laptop</div>
-                                    <div class="text-lg font-mono text-slate-200 font-semibold">192.168.1.1</div>
-                                </div>
-                            </div>
-
-                            <div class="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                                <div>
-                                    <h4 class="text-sm font-medium text-white">Prioritaskan Tailscale Mesh (100.x.x.x)</h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Gunakan rute terenkripsi WireGuard jika Wi-Fi lokal tidak satu subnet.</p>
-                                </div>
-                                <div class="motion-switch" onclick="toggleSwitch(this, 'Tailscale Mesh Priority')"><div class="motion-switch-thumb"></div></div>
-                            </div>
-                        </div>
-
-                        <div class="lock-overlay hidden absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
-                            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3">
-                                <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            </div>
-                            <h4 class="text-base font-semibold text-white">Jaringan & IP Terkunci</h4>
-                            <p class="text-xs text-slate-400 max-w-md mt-1.5 mb-5">Sambungkan perangkat di menu Koneksi Awal untuk melihat dan memodifikasi parameter IP HP.</p>
-                            <button onclick="switchView('view-connect')" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all">Buka Koneksi Awal</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 6. VIEW: PERANGKAT & OUTPUT (GATED) -->
-                <section id="view-devices" class="view-section relative">
-                    <div class="gate-container relative rounded-2xl overflow-hidden">
-                        <div class="glass-panel rounded-2xl p-6 space-y-5">
-                            <div>
-                                <h3 class="text-base font-semibold text-white">Perangkat & Output Headset</h3>
-                                <p class="text-xs text-slate-400 mt-1">Pilih perangkat headset laptop yang menerima gabungan sinyal audio HP dan Discord.</p>
-                            </div>
-                            <div class="p-4 rounded-xl bg-emerald-500/[0.06] border border-emerald-400/25 flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-                                    <div>
-                                        <div class="text-sm font-medium text-white">Headset Utama Laptop (WASAPI Exclusive)</div>
-                                        <div class="text-[11px] font-mono text-emerald-300/80">Aktif • 48000 Hz • Stereo</div>
-                                    </div>
-                                </div>
-                                <span class="text-[10px] font-mono px-2 py-1 rounded bg-emerald-500/20 text-emerald-300">TERPILIH</span>
-                            </div>
-                            <div class="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                                <div>
-                                    <h4 class="text-sm font-medium text-white">Mode Eksklusif (Zero Resampling)</h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Kunci sample rate agar tidak terjadi noise atau distorsi dari mixer Windows.</p>
-                                </div>
-                                <div class="motion-switch on" onclick="toggleSwitch(this, 'Mode Eksklusif')"><div class="motion-switch-thumb"></div></div>
-                            </div>
-                        </div>
-
-                        <div class="lock-overlay hidden absolute inset-0 rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
-                            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3">
-                                <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            </div>
-                            <h4 class="text-base font-semibold text-white">Perangkat & Output Terkunci</h4>
-                            <p class="text-xs text-slate-400 max-w-md mt-1.5 mb-5">Sambungkan perangkat HP terlebih dahulu sebelum mengatur output headset.</p>
-                            <button onclick="switchView('view-connect')" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all">Buka Koneksi Awal</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 7. VIEW: LOG SISTEM -->
-                <section id="view-logs" class="view-section space-y-4">
-                    <div class="glass-panel rounded-2xl p-5">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <div>
-                                <h3 class="text-base font-semibold text-white">Konsol Diagnostik Sistem</h3>
-                                <p class="text-xs text-slate-400">Catatan real-time koneksi ADB, Bluetooth, Tailscale, dan buffer audio.</p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <button onclick="copyLogs()" class="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-mono text-slate-300 transition-all">Salin Log</button>
-                                <button onclick="clearLogs()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-xs font-mono text-rose-300 transition-all">Bersihkan</button>
-                            </div>
-                        </div>
-                        <div id="log-console" class="h-80 overflow-y-auto custom-scroll rounded-xl bg-black/55 border border-white/[0.06] p-4 font-mono text-xs space-y-1.5 text-slate-300"></div>
-                    </div>
-                </section>
-
-            </div>
-        </main>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2">
+          <path d="M12 3v18M6 8v8M18 8v8M3 11v2M21 11v2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">AudioBridge Studio</div>
+        <div class="brand-sub">P2P WebRTC Pair</div>
+      </div>
     </div>
 
-    <!-- Toast Container -->
-    <div id="toast-container"></div>
+    <div class="nav-group">
+      <div class="nav-label">Menu</div>
+      <button class="nav-btn active" data-view="connect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/></svg>
+        Koneksi & QR Pair
+      </button>
+      <button class="nav-btn" data-view="routing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+        Routing Audio
+      </button>
+      <button class="nav-btn" data-view="network">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        Jaringan & IP
+      </button>
+      <button class="nav-btn" data-view="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Log Sistem
+      </button>
+    </div>
 
-    <script>
-        // Application State
-        const state = {
-            connected: false,
-            protocol: 'usb',
-            phoneIp: '192.168.1.42',
-            phonePort: '28200',
-            volHp: 85,
-            volDiscord: 70,
-            muteHp: false,
-            muteDiscord: false,
-            latency: 6,
-            bitrate: 256
-        };
+    <div class="status-pill">
+      <div class="status-row">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">Menunggu Pair</span>
+      </div>
+      <div class="status-meta" id="status-meta">ID: menyiapkan...</div>
+    </div>
+  </aside>
 
-        const viewMeta = {
-            'view-dashboard': { title: 'Status & Ringkasan', sub: 'Monitor jalur audio dual-channel dari HP Game dan Discord Laptop' },
-            'view-connect': { title: 'Koneksi Awal', sub: 'Pilih protokol pairing (USB, Bluetooth, Wi-Fi/Tailscale) untuk membuka pengaturan' },
-            'view-routing': { title: 'Routing Audio', sub: 'Mixer terpisah untuk Audio Game (HP) dan Discord (Laptop) ke Headset tunggal' },
-            'view-codec': { title: 'Codec & Latensi', sub: 'Optimasi sample rate, bitrate Opus, dan jitter buffer' },
-            'view-network': { title: 'Jaringan & IP', sub: 'Konfigurasi alamat IP aplikasi HP dan rute Tailscale Mesh' },
-            'view-devices': { title: 'Perangkat & Output', sub: 'Kelola output headset laptop dan mode eksklusif' },
-            'view-logs': { title: 'Log Sistem', sub: 'Konsol diagnostik aktivitas bridge dan buffer audio' }
-        };
+  <main class="main" id="app-main">
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">Koneksi & QR Pair</h1>
+        <p id="page-subtitle">Scan QR code dari HP untuk menyambungkan langsung ke laptop secara real-time.</p>
+      </div>
+      <button class="btn danger" id="btn-disconnect" style="display:none;">Putuskan Koneksi</button>
+    </div>
 
-        // Initialize Lenis Smooth Scrolling inside Workspace
-        let lenis;
-        try {
-            lenis = new Lenis({
-                wrapper: document.getElementById('lenis-wrapper'),
-                content: document.getElementById('lenis-content'),
-                duration: 1.0,
-                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-                smoothWheel: true
-            });
-            function raf(time) {
-                lenis.raf(time);
-                requestAnimationFrame(raf);
-            }
-            requestAnimationFrame(raf);
-        } catch (e) {
-            console.warn('Lenis fallback to native scroll');
+    <!-- VIEW: CONNECT -->
+    <section class="view active" id="view-connect">
+      <div class="grid">
+        <div class="card" id="host-card">
+          <h2>QR Code Pairing (Laptop)</h2>
+          <p class="desc">Buka kamera HP atau scanner, lalu scan QR ini. Setelah halaman terbuka di HP, koneksi WebRTC otomatis tersambung dan semua menu terbuka.</p>
+          <div class="qr-wrap">
+            <div class="qr-box">
+              <img id="qr-preview" alt="QR Pairing" />
+            </div>
+            <div class="mono-box" id="pair-url-text">Menghasilkan link pairing...</div>
+            <div class="btn-row" style="justify-content:center;">
+              <button class="btn primary" id="btn-copy-url">Salin Link</button>
+              <button class="btn" id="btn-refresh-id">Buat ID Baru</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Status & Tes Koneksi Langsung</h2>
+          <p class="desc">Jika halaman ini dibuka di HP lewat hasil scan QR, koneksi ke laptop otomatis berjalan dan kamu bisa langsung tes kirim sinyal ping.</p>
+          <div class="field">
+            <label>Mode Perangkat Ini</label>
+            <div class="mono-box" id="role-label">HOST (Laptop)</div>
+          </div>
+          <div class="field">
+            <label>Perangkat Terhubung</label>
+            <div class="mono-box" id="peer-label">Belum ada perangkat</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="btn-send-ping">Kirim Ping Tes</button>
+            <button class="btn" id="btn-manual-pair">Gabung Manual via ID</button>
+          </div>
+          <div class="field" style="margin-top:16px;">
+            <label>Monitor Sinyal (Dual Channel)</label>
+            <canvas id="visualizer" width="600" height="120"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: ROUTING (LOCKED UNTIL PAIRED) -->
+    <section class="view" id="view-routing">
+      <div class="lock-wrap">
+        <div class="lock-overlay">
+          <strong>Menu Terkunci</strong>
+          <span style="color:var(--muted); font-size:13px;">Selesaikan pairing QR antara HP dan laptop di menu Koneksi & QR Pair untuk membuka pengaturan ini.</span>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h2>Mixing Level</h2>
+            <p class="desc">Atur keseimbangan volume game HP dan suara Discord laptop (sinkron real-time ke HP).</p>
+            <div class="field">
+              <label>Volume Game HP: <span id="val-game">80%</span></label>
+              <input type="range" id="range-game" min="0" max="100" value="80" />
+            </div>
+            <div class="field">
+              <label>Volume Discord Laptop: <span id="val-discord">90%</span></label>
+              <input type="range" id="range-discord" min="0" max="100" value="90" />
+            </div>
+          </div>
+          <div class="card">
+            <h2>Jalur Audio Fisik / OS</h2>
+            <p class="desc">Pilih metode pengiriman audio game HP ke headset laptop.</p>
+            <div class="field">
+              <label>Metode Audio</label>
+              <select id="select-audio-mode">
+                <option value="scrcpy">USB / Wi-Fi ADB (scrcpy)</option>
+                <option value="bt">Bluetooth Audio Receiver (A2DP)</option>
+                <option value="aux">Kabel AUX + Ground Loop Isolator</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="btn-sync-settings">Kirim Pengaturan ke HP</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: NETWORK (LOCKED UNTIL PAIRED) -->
+    <section class="view" id="view-network">
+      <div class="lock-wrap">
+        <div class="lock-overlay">
+          <strong>Menu Terkunci</strong>
+          <span style="color:var(--muted); font-size:13px;">Hubungkan HP lewat QR code terlebih dahulu.</span>
+        </div>
+        <div class="card">
+          <h2>Catatan IP Tailscale / LAN</h2>
+          <p class="desc">Simpan IP Tailscale atau LAN laptop untuk keperluan ADB wireless atau akses lokal.</p>
+          <div class="field">
+            <label>IP Laptop (Tailscale / Wi-Fi)</label>
+            <input type="text" id="input-ip" placeholder="Contoh: 100.x.y.z:5555" />
+          </div>
+          <button class="btn primary" id="btn-save-ip">Simpan & Sinkronkan</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: LOGS -->
+    <section class="view" id="view-logs">
+      <div class="card">
+        <h2>Log Koneksi & Event</h2>
+        <p class="desc">Riwayat aktivitas signaling PeerJS dan pesan P2P antara laptop dan HP.</p>
+        <div class="log-box" id="log-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      navBtns: document.querySelectorAll('.nav-btn'),
+      views: document.querySelectorAll('.view'),
+      pageTitle: document.getElementById('page-title'),
+      pageSubtitle: document.getElementById('page-subtitle'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      statusMeta: document.getElementById('status-meta'),
+      qrPreview: document.getElementById('qr-preview'),
+      pairUrlText: document.getElementById('pair-url-text'),
+      roleLabel: document.getElementById('role-label'),
+      peerLabel: document.getElementById('peer-label'),
+      logBox: document.getElementById('log-box'),
+      main: document.getElementById('app-main'),
+      btnCopyUrl: document.getElementById('btn-copy-url'),
+      btnRefreshId: document.getElementById('btn-refresh-id'),
+      btnSendPing: document.getElementById('btn-send-ping'),
+      btnManualPair: document.getElementById('btn-manual-pair'),
+      btnDisconnect: document.getElementById('btn-disconnect'),
+      btnSyncSettings: document.getElementById('btn-sync-settings'),
+      btnSaveIp: document.getElementById('btn-save-ip'),
+      rangeGame: document.getElementById('range-game'),
+      rangeDiscord: document.getElementById('range-discord'),
+      valGame: document.getElementById('val-game'),
+      valDiscord: document.getElementById('val-discord'),
+      selectAudioMode: document.getElementById('select-audio-mode'),
+      inputIp: document.getElementById('input-ip')
+    };
+
+    const metaMap = {
+      connect: ['Koneksi & QR Pair', 'Scan QR code dari HP untuk menyambungkan langsung ke laptop secara real-time.'],
+      routing: ['Routing Audio', 'Sinkronisasi level audio game HP dan Discord laptop.'],
+      network: ['Jaringan & IP', 'Pengaturan IP Tailscale / LAN untuk referensi perangkat.'],
+      logs: ['Log Sistem', 'Riwayat aktivitas koneksi real-time WebRTC.']
+    };
+
+    let peer = null;
+    let activeConn = null;
+    let isConnected = false;
+
+    function log(msg) {
+      const t = new Date().toLocaleTimeString('id-ID');
+      const line = document.createElement('div');
+      line.textContent = `[${t}] ${msg}`;
+      els.logBox.appendChild(line);
+      els.logBox.scrollTop = els.logBox.scrollHeight;
+    }
+
+    function setConnectedState(connected, peerIdText) {
+      isConnected = connected;
+      els.statusDot.classList.toggle('connected', connected);
+      els.statusText.textContent = connected ? 'Terhubung' : 'Menunggu Pair';
+      els.peerLabel.textContent = connected ? peerIdText : 'Belum ada perangkat';
+      els.btnDisconnect.style.display = connected ? 'inline-block' : 'none';
+      els.main.classList.toggle('unlocked', connected);
+    }
+
+    function buildShareUrl(id) {
+      const u = new URL(window.location.href);
+      u.search = '';
+      u.searchParams.set('host', id);
+      return u.toString();
+    }
+
+    function updateQR(id) {
+      const url = buildShareUrl(id);
+      els.pairUrlText.textContent = url;
+      els.qrPreview.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+    }
+
+    function wireConnection(conn) {
+      if (activeConn && activeConn !== conn) activeConn.close();
+      activeConn = conn;
+
+      conn.on('open', () => {
+        setConnectedState(true, conn.peer);
+        log(`Terhubung P2P dengan ${conn.peer}`);
+        conn.send({ type: 'hello', device: navigator.userAgent.slice(0, 48) });
+      });
+
+      conn.on('data', (data) => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'hello') {
+          log(`Perangkat terdeteksi: ${data.device}`);
+        } else if (data.type === 'ping') {
+          log(`Ping diterima dari ${conn.peer} (${new Date(data.ts).toLocaleTimeString('id-ID')})`);
+          if (!data.reply) conn.send({ type: 'ping', ts: Date.now(), reply: true });
+        } else if (data.type === 'settings') {
+          els.rangeGame.value = data.game;
+          els.rangeDiscord.value = data.discord;
+          els.valGame.textContent = `${data.game}%`;
+          els.valDiscord.textContent = `${data.discord}%`;
+          els.selectAudioMode.value = data.mode;
+          log(`Pengaturan disinkronkan: Game ${data.game}%, Discord ${data.discord}%, Mode ${data.mode}`);
+        } else if (data.type === 'ip') {
+          els.inputIp.value = data.ip;
+          log(`IP disinkronkan: ${data.ip}`);
         }
+      });
 
-        // Add System Log Entry
-        function addLog(tag, message, colorClass = 'text-slate-300') {
-            const consoleEl = document.getElementById('log-console');
-            const now = new Date();
-            const time = now.toTimeString().split(' ')[0];
-            const row = document.createElement('div');
-            row.className = 'flex items-start gap-2.5';
-            row.innerHTML = `<span class="text-slate-600 shrink-0">[${time}]</span><span class="text-cyan-400 shrink-0">[${tag}]</span><span class="${colorClass}">${message}</span>`;
-            consoleEl.appendChild(row);
-            consoleEl.scrollTop = consoleEl.scrollHeight;
+      conn.on('close', () => {
+        log(`Koneksi terputus dari ${conn.peer}`);
+        setConnectedState(false, '');
+        activeConn = null;
+      });
+    }
+
+    function initPeer(customId) {
+      if (peer) peer.destroy();
+      const params = new URLSearchParams(window.location.search);
+      const hostId = params.get('host');
+
+      peer = customId ? new Peer(customId) : new Peer();
+
+      peer.on('open', (id) => {
+        els.statusMeta.textContent = `ID: ${id}`;
+        log(`PeerJS aktif dengan ID: ${id}`);
+
+        if (hostId) {
+          els.roleLabel.textContent = 'CLIENT (HP)';
+          updateQR(hostId);
+          log(`Mencoba menyambung ke Host Laptop: ${hostId}...`);
+          const conn = peer.connect(hostId, { reliable: true });
+          wireConnection(conn);
+        } else {
+          els.roleLabel.textContent = 'HOST (Laptop)';
+          updateQR(id);
         }
+      });
 
-        function clearLogs() {
-            document.getElementById('log-console').innerHTML = '';
-            addLog('SYS', 'Konsol log dibersihkan.', 'text-slate-400');
-        }
+      peer.on('connection', (conn) => {
+        log(`Permintaan pairing masuk dari: ${conn.peer}`);
+        wireConnection(conn);
+      });
 
-        function copyLogs() {
-            const text = document.getElementById('log-console').innerText;
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            showToast('Log sistem berhasil disalin ke clipboard.');
-        }
+      peer.on('error', (err) => {
+        log(`Error PeerJS: ${err.type || err.message}`);
+      });
+    }
 
-        // Toast Notification (No alert/confirm)
-        function showToast(msg) {
-            const container = document.getElementById('toast-container');
-            const el = document.createElement('div');
-            el.className = 'px-4 py-2.5 rounded-xl bg-slate-900/95 border border-cyan-400/35 text-xs font-medium text-slate-100 shadow-2xl backdrop-blur-md pointer-events-auto';
-            el.textContent = msg;
-            container.appendChild(el);
-            gsap.fromTo(el, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power2.out' });
-            setTimeout(() => {
-                gsap.to(el, { y: 10, opacity: 0, duration: 0.25, onComplete: () => el.remove() });
-            }, 2800);
-        }
+    // Navigation
+    els.navBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        els.navBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        els.views.forEach(v => v.classList.remove('active'));
+        document.getElementById(`view-${view}`).classList.add('active');
+        els.pageTitle.textContent = metaMap[view][0];
+        els.pageSubtitle.textContent = metaMap[view][1];
+        gsap.fromTo(`#view-${view}`, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' });
+      });
+    });
 
-        // Navigation Switcher with GSAP transition
-        function switchView(targetId) {
-            document.querySelectorAll('.nav-item').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.target === targetId);
-            });
-            document.querySelectorAll('.view-section').forEach(sec => {
-                sec.classList.remove('active');
-            });
-            const targetSec = document.getElementById(targetId);
-            if (targetSec) {
-                targetSec.classList.add('active');
-                gsap.fromTo(targetSec, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' });
-            }
-            if (viewMeta[targetId]) {
-                document.getElementById('topbar-title').textContent = viewMeta[targetId].title;
-                document.getElementById('topbar-subtitle').textContent = viewMeta[targetId].sub;
-            }
-            toggleMobileSidebar(false);
-        }
+    // Actions
+    els.btnCopyUrl.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(els.pairUrlText.textContent);
+      log('Link pairing disalin ke clipboard.');
+    });
 
-        document.querySelectorAll('.nav-item').forEach(btn => {
-            btn.addEventListener('click', () => switchView(btn.dataset.target));
-        });
+    els.btnRefreshId.addEventListener('click', () => {
+      history.replaceState({}, '', window.location.pathname);
+      initPeer();
+    });
 
-        function toggleMobileSidebar(show) {
-            const sb = document.getElementById('sidebar');
-            const bd = document.getElementById('mobile-backdrop');
-            if (show) {
-                sb.classList.remove('-translate-x-full');
-                bd.classList.remove('hidden');
-            } else {
-                sb.classList.add('-translate-x-full');
-                bd.classList.add('hidden');
-            }
-        }
+    els.btnSendPing.addEventListener('click', () => {
+      if (!activeConn || !activeConn.open) return log('Belum ada perangkat terhubung untuk di-ping.');
+      activeConn.send({ type: 'ping', ts: Date.now(), reply: false });
+      log('Mengirim ping tes...');
+    });
 
-        // Protocol Selection
-        function selectProtocol(proto) {
-            state.protocol = proto;
-            document.querySelectorAll('.protocol-card').forEach(c => c.classList.remove('selected'));
-            document.getElementById('proto-' + proto).classList.add('selected');
-            const ipInput = document.getElementById('input-phone-ip');
-            if (proto === 'tailscale') ipInput.value = '100.88.14.9';
-            if (proto === 'usb') ipInput.value = '127.0.0.1';
-            if (proto === 'bluetooth') ipInput.value = 'BT-SINK-01';
-            addLog('PROTO', `Protokol koneksi diubah ke: ${proto.toUpperCase()}`, 'text-cyan-300');
-        }
+    els.btnManualPair.addEventListener('click', () => {
+      const targetId = prompt('Masukkan ID Host Laptop:');
+      if (!targetId) return;
+      const conn = peer.connect(targetId.trim(), { reliable: true });
+      wireConnection(conn);
+    });
 
-        // Gatekeeping UI Sync
-        function syncConnectionUI() {
-            const overlays = document.querySelectorAll('.lock-overlay');
-            const lockIcons = document.querySelectorAll('.lock-icon');
-            const gateDot = document.getElementById('nav-gate-indicator');
-            const sidebarDot = document.getElementById('sidebar-status-dot');
-            const sidebarText = document.getElementById('sidebar-status-text');
-            const sidebarSub = document.getElementById('sidebar-status-sub');
-            const sidebarBadge = document.getElementById('sidebar-protocol-badge');
-            const quickLabel = document.getElementById('sidebar-quick-label');
+    els.btnDisconnect.addEventListener('click', () => {
+      if (activeConn) activeConn.close();
+      setConnectedState(false, '');
+    });
 
-            if (state.connected) {
-                overlays.forEach(o => o.classList.add('hidden'));
-                lockIcons.forEach(i => i.classList.add('hidden'));
-                gateDot.className = 'w-2 h-2 rounded-full bg-emerald-400 status-dot-pulse';
-                sidebarDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 status-dot-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]';
-                sidebarText.textContent = 'Terhubung';
-                sidebarSub.textContent = state.phoneIp;
-                sidebarBadge.textContent = state.protocol.toUpperCase();
-                sidebarBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
-                quickLabel.textContent = 'Putuskan Bridge';
+    els.rangeGame.addEventListener('input', () => els.valGame.textContent = `${els.rangeGame.value}%`);
+    els.rangeDiscord.addEventListener('input', () => els.valDiscord.textContent = `${els.rangeDiscord.value}%`);
 
-                document.getElementById('topbar-ip').textContent = state.phoneIp;
-                document.getElementById('topbar-latency').textContent = `${state.latency} ms`;
-                document.getElementById('dash-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 status-dot-pulse';
-                document.getElementById('dash-status-value').textContent = 'Aktif & Stabil';
-                document.getElementById('dash-status-desc').textContent = `Port ${state.phonePort} terverifikasi`;
-                document.getElementById('dash-latency').innerHTML = `${state.latency} <span class="text-xs text-slate-400 font-sans">ms</span>`;
-                document.getElementById('dash-bitrate').innerHTML = `${state.bitrate} <span class="text-xs text-slate-400 font-sans">kbps</span>`;
-                document.getElementById('dash-protocol').textContent = state.protocol.toUpperCase();
-                document.getElementById('visualizer-offline-badge').classList.add('hidden');
-                document.getElementById('flow-hp-state').textContent = 'STREAMING';
-                document.getElementById('flow-hp-state').className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300';
-                document.getElementById('net-verified-ip').textContent = state.phoneIp;
-                document.getElementById('btn-disconnect').classList.remove('hidden');
-                document.getElementById('btn-go-routing').classList.remove('hidden');
-            } else {
-                overlays.forEach(o => o.classList.remove('hidden'));
-                lockIcons.forEach(i => i.classList.remove('hidden'));
-                gateDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-                sidebarDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]';
-                sidebarText.textContent = 'Terputus';
-                sidebarSub.textContent = 'Menunggu Koneksi';
-                sidebarBadge.textContent = 'OFFLINE';
-                sidebarBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-400 border border-white/[0.06]';
-                quickLabel.textContent = 'Simulasi Hubungkan';
+    els.btnSyncSettings.addEventListener('click', () => {
+      if (!activeConn || !activeConn.open) return;
+      activeConn.send({
+        type: 'settings',
+        game: els.rangeGame.value,
+        discord: els.rangeDiscord.value,
+        mode: els.selectAudioMode.value
+      });
+      log('Pengaturan dikirim ke perangkat pasangan.');
+    });
 
-                document.getElementById('topbar-ip').textContent = '--.--.--.--';
-                document.getElementById('topbar-latency').textContent = '-- ms';
-                document.getElementById('dash-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-                document.getElementById('dash-status-value').textContent = 'Tidak Terhubung';
-                document.getElementById('dash-status-desc').textContent = 'Buka menu Koneksi Awal';
-                document.getElementById('dash-latency').innerHTML = `-- <span class="text-xs text-slate-400 font-sans">ms</span>`;
-                document.getElementById('dash-bitrate').innerHTML = `0 <span class="text-xs text-slate-400 font-sans">kbps</span>`;
-                document.getElementById('dash-protocol').textContent = 'Belum Dipilih';
-                document.getElementById('visualizer-offline-badge').classList.remove('hidden');
-                document.getElementById('flow-hp-state').textContent = 'IDLE';
-                document.getElementById('flow-hp-state').className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-slate-400';
-                document.getElementById('btn-disconnect').classList.add('hidden');
-                document.getElementById('btn-go-routing').classList.add('hidden');
-            }
-        }
+    els.btnSaveIp.addEventListener('click', () => {
+      if (!activeConn || !activeConn.open) return;
+      activeConn.send({ type: 'ip', ip: els.inputIp.value.trim() });
+      log(`IP disimpan & dikirim: ${els.inputIp.value.trim()}`);
+    });
 
-        function initiateHandshake() {
-            const btn = document.getElementById('btn-connect');
-            const hsText = document.getElementById('handshake-text');
-            const hsDot = document.getElementById('handshake-dot');
-            state.phoneIp = document.getElementById('input-phone-ip').value.trim() || '192.168.1.42';
-            state.phonePort = document.getElementById('input-phone-port').value.trim() || '28200';
-            state.latency = state.protocol === 'usb' ? 6 : (state.protocol === 'tailscale' ? 18 : 28);
+    // Visualizer Canvas
+    const canvas = document.getElementById('visualizer');
+    const ctx = canvas.getContext('2d');
+    let phase = 0;
+    function drawVisualizer() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const mid = canvas.height / 2;
+      const amp = isConnected ? 26 : 6;
+      phase += isConnected ? 0.08 : 0.02;
 
-            btn.disabled = true;
-            btn.textContent = 'Memverifikasi...';
-            hsDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 status-dot-pulse';
-            hsText.textContent = `Mengirim handshake ke ${state.phoneIp}:${state.phonePort}...`;
-            addLog('NET', `Memulai handshake via ${state.protocol.toUpperCase()} menuju ${state.phoneIp}:${state.phonePort}`);
+      ctx.strokeStyle = isConnected ? '#38bdf8' : 'rgba(139,150,168,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x < canvas.width; x++) {
+        const y = mid + Math.sin(x * 0.03 + phase) * amp * Math.sin((x / canvas.width) * Math.PI);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      requestAnimationFrame(drawVisualizer);
+    }
 
-            setTimeout(() => {
-                state.connected = true;
-                btn.disabled = false;
-                btn.textContent = 'Hubungkan & Verifikasi';
-                hsDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-                hsText.textContent = `Terverifikasi & terhubung via ${state.protocol.toUpperCase()} (${state.latency} ms)`;
-                addLog('AUDIO', 'Channel HP Game & Discord Laptop disinkronkan ke Headset Utama.', 'text-emerald-400');
-                syncConnectionUI();
-                showToast('Koneksi berhasil! Semua menu pengaturan kini terbuka.');
-            }, 900);
-        }
-
-        function disconnectBridge() {
-            state.connected = false;
-            document.getElementById('handshake-dot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-            document.getElementById('handshake-text').textContent = 'Koneksi diputuskan oleh pengguna.';
-            addLog('SYS', 'Bridge audio dihentikan. Pengaturan sensitif dikunci kembali.', 'text-amber-300');
-            syncConnectionUI();
-            showToast('Bridge audio diputuskan.');
-        }
-
-        function toggleQuickConnection() {
-            if (state.connected) {
-                disconnectBridge();
-            } else {
-                initiateHandshake();
-            }
-        }
-
-        // Mixer Controls
-        function updateMixer(ch, val) {
-            if (ch === 'hp') {
-                state.volHp = Number(val);
-                document.getElementById('val-vol-hp').textContent = val + '%';
-            } else {
-                state.volDiscord = Number(val);
-                document.getElementById('val-vol-discord').textContent = val + '%';
-            }
-        }
-
-        function toggleMute(ch) {
-            if (ch === 'hp') {
-                state.muteHp = !state.muteHp;
-                const b = document.getElementById('mute-hp-btn');
-                b.className = state.muteHp
-                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-rose-500/30 border border-rose-400/50 text-rose-200 transition-all'
-                    : 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all';
-                addLog('MIXER', `Audio Game HP: ${state.muteHp ? 'MUTED' : 'UNMUTED'}`);
-            } else {
-                state.muteDiscord = !state.muteDiscord;
-                const b = document.getElementById('mute-discord-btn');
-                b.className = state.muteDiscord
-                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-rose-500/30 border border-rose-400/50 text-rose-200 transition-all'
-                    : 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all';
-                addLog('MIXER', `Audio Discord Laptop: ${state.muteDiscord ? 'MUTED' : 'UNMUTED'}`);
-            }
-        }
-
-        function toggleSwitch(el, label) {
-            el.classList.toggle('on');
-            const isOn = el.classList.contains('on');
-            addLog('CFG', `${label} diubah ke: ${isOn ? 'AKTIF' : 'NONAKTIF'}`);
-            showToast(`${label}: ${isOn ? 'Aktif' : 'Nonaktif'}`);
-        }
-
-        function selectRate(btn, rate) {
-            document.querySelectorAll('.rate-btn').forEach(b => {
-                b.className = 'rate-btn py-2.5 rounded-xl text-xs font-mono bg-white/[0.04] border border-white/10 text-slate-300 hover:border-cyan-400/50';
-            });
-            btn.className = 'rate-btn py-2.5 rounded-xl text-xs font-mono bg-cyan-500/20 border border-cyan-400/50 text-cyan-300';
-            addLog('CODEC', `Sample rate dikunci pada ${rate}`, 'text-cyan-300');
-        }
-
-        // Real-Time Canvas Dual-Channel Waveform Visualizer
-        const canvas = document.getElementById('waveform-canvas');
-        const ctx = canvas.getContext('2d');
-        let phase = 0;
-
-        function resizeCanvas() {
-            const rect = canvas.parentElement.getBoundingClientRect();
-            canvas.width = rect.width;
-            canvas.height = rect.height;
-        }
-        window.addEventListener('resize', resizeCanvas);
-
-        function drawVisualizer() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const w = canvas.width;
-            const h = canvas.height;
-            const mid = h / 2;
-
-            // Subtle Center Line
-            ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(0, mid);
-            ctx.lineTo(w, mid);
-            ctx.stroke();
-
-            if (state.connected) {
-                phase += 0.08;
-                const ampHp = state.muteHp ? 2 : (state.volHp / 100) * (h * 0.36);
-                const ampDisc = state.muteDiscord ? 2 : (state.volDiscord / 100) * (h * 0.28);
-
-                // Bar-based Dual Channel
-                const bars = 48;
-                const gap = w / bars;
-                for (let i = 0; i < bars; i++) {
-                    const x = i * gap;
-                    const waveHp = Math.abs(Math.sin(phase + i * 0.28)) * ampHp * (0.6 + 0.4 * Math.sin(phase * 0.7 + i));
-                    const waveDisc = Math.abs(Math.cos(phase * 0.9 + i * 0.35)) * ampDisc * (0.5 + 0.5 * Math.cos(phase * 0.5 + i));
-
-                    // Game HP Bar (Cyan upward)
-                    ctx.fillStyle = state.muteHp ? 'rgba(100,116,139,0.25)' : 'rgba(34,211,238,0.85)';
-                    ctx.fillRect(x + 2, mid - waveHp, gap - 6, waveHp);
-
-                    // Discord Bar (Indigo downward)
-                    ctx.fillStyle = state.muteDiscord ? 'rgba(100,116,139,0.25)' : 'rgba(129,140,248,0.8)';
-                    ctx.fillRect(x + 2, mid + 2, gap - 6, waveDisc);
-                }
-
-                // Update horizontal mixer meters
-                document.getElementById('meter-bar-hp').style.width = state.muteHp ? '0%' : Math.min(100, Math.round(state.volHp * (0.55 + Math.abs(Math.sin(phase)) * 0.45))) + '%';
-                document.getElementById('meter-bar-discord').style.width = state.muteDiscord ? '0%' : Math.min(100, Math.round(state.volDiscord * (0.4 + Math.abs(Math.cos(phase * 1.1)) * 0.55))) + '%';
-            } else {
-                document.getElementById('meter-bar-hp').style.width = '0%';
-                document.getElementById('meter-bar-discord').style.width = '0%';
-            }
-
-            requestAnimationFrame(drawVisualizer);
-        }
-
-        // Bootstrap on Load
-        window.onload = function () {
-            resizeCanvas();
-            syncConnectionUI();
-            drawVisualizer();
-            addLog('SYS', 'AudioBridge Studio v2.4 siap digunakan.', 'text-emerald-400');
-            addLog('GATE', 'Pengaturan audio & IP terkunci. Hubungkan HP di menu Koneksi Awal.', 'text-amber-300');
-
-            // GSAP Entrance Choreography
-            gsap.from('.dash-card', {
-                y: 18,
-                opacity: 0,
-                duration: 0.55,
-                stagger: 0.08,
-                ease: 'power2.out'
-            });
-        };
-    </script>
+    initPeer();
+    drawVisualizer();
+    gsap.from('.card', { opacity: 0, y: 14, duration: 0.45, stagger: 0.06, ease: 'power2.out' });
+  </script>
 </body>
 </html>
